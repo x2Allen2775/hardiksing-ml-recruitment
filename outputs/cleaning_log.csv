@@ -1,0 +1,14 @@
+problem,how_found,train_rows,test_rows,action
+1. Mixed timestamp formats,Regex check on timestamp (YYYY-MM-DD vs DD/MM/YYYY),2614,581,Parsed both formats explicitly into datetime64
+2. Inconsistent zone casing & whitespace,zone.nunique() was 83/76 vs 17 canonical zones,1308,288,Stripped whitespace and mapped to 17 canonical zone names
+3. Duplicate records (different row_id),duplicated() excluding row_id & raw timestamp string,260,57,Dropped exact duplicates keeping first (prioritising to_predict=1)
+4. km_driven recorded in metres (>200),km_driven / (avg_speed*active_min/60) ~ 1000,352,68,Divided values > 200 by 1000.0 to convert to km
+5. Negative km_driven,km_driven < 0; |km| matches avg_speed*active_min/60,39,9,Took absolute value abs(km_driven)
+6. Negative gps_jitter_m,gps_jitter_m < 0 (-19.5 to -2.5m),78,16,Took absolute value abs(gps_jitter_m)
+7. Sentinel gps_jitter_m = 9999.0,Spike at 9999.0 in gps_jitter_m distribution,184,42,"Replaced 9999.0 with NaN, added flag, imputed train median (8.60m)"
+8. active_min + idle_min > 60 min,Sum exceeded 60 min; active_min inflated vs km/avg_speed,39,9,"Recomputed active_min = km_driven / avg_speed_kmh * 60, clipped to 60 - idle_min"
+9. active_min == 0 with km_driven > 0,active_min == 0 while km_driven in 0.16-0.20 km,4,0,Recomputed active_min using train median speed (31.4 km/h)
+10. Missing avg_speed_kmh,isna().sum() check,899,195,Imputed from physics: km_driven / (active_min / 60)
+11. Extreme max_speed_kmh (>200 km/h),Values 210-392 km/h above dispatch 150 km/h cap,39,9,"Set >200 to NaN and imputed avg_speed * train median ratio (1.99), capped at 150"
+12. Missing max_speed_kmh,isna().sum() check,125,23,"Imputed avg_speed * train median ratio (1.99), capped at 150"
+13. Missing zone values,isna().sum() check,778,172,"Added zone_missing flag; past-only forward-fill within shift, else 'Unknown'"
